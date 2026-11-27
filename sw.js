@@ -1,7 +1,7 @@
 
 'use strict';
 
-const CACHE = 'sag-test-shell-2026-11-15-2';
+const CACHE = 'sag-test-shell-2026-11-27-1';
 const FILES = [
   './',
   './index.html',
