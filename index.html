@@ -1938,7 +1938,7 @@ if(!b)return title("Bon indisponible");
 return title("Récapitulatif du bon")+`<p class="hint">Récapitulatif des informations enregistrées. Le PDF définitif est généré par le serveur.</p>`+`<div class="pdfviewport"><div class="pdfpage">
 <div class="pdfhead"><img src="${LOGO}"><div class="pdfnum">${b.number ? "ORDRE DE TRAVAIL N° " + esc(b.number) : "N° à la synchronisation"}</div></div>
 <div class="pdfsection"><b>BON DE RÉCEPTION — INTERVENTION ASPIRATRICE</b>
-<div class="pdfrow"><b>CLIENT</b><span>${esc(b.client)}</span></div>
+<div class="pdfrow"><b>CLIENT</b><span>${esc(b.client)}${b.clientSiret ? " — SIRET " + esc(b.clientSiret) : ""}</span></div>
 <div class="pdfrow"><b>DATES</b><span>${(b.dates||[]).map(x=>new Date(x+"T12:00:00").toLocaleDateString("fr-FR")).join(" • ")}</span></div>
 <div class="pdfrow"><b>CHANTIER</b><span>${esc(b.place||"")} ${b.code? "— "+esc(b.code):""}</span></div></div>
 <div class="pdfsection"><b>INFORMATIONS COMPLÉMENTAIRES</b><div>Note : ${esc(b.note||"—")}</div><div>Contact : ${esc(b.contact||"—")}</div></div>
