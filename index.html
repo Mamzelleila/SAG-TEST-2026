@@ -1786,6 +1786,8 @@ const value=input.value.trim();
 window.form.client=value;
 window.form.clientId="";
 window.form.clientSiret="";
+  const siretDisplay=document.getElementById("clientSiretDisplay");
+if(siretDisplay)siretDisplay.textContent="";
 window.form.manual=value;
 clientSuggest();
 }
@@ -1810,6 +1812,9 @@ window.form.client=name;
 window.form.manual="";
 const c=clients.find(x=>x.id===id);
 if(c)window.form.clientSiret=c.siret||"";
+  const siretDisplay=document.getElementById("clientSiretDisplay");
+if(siretDisplay)siretDisplay.textContent=window.form.clientSiret
+  ? "SIRET : "+window.form.clientSiret : "";
 const box=document.getElementById("suggest");
 if(box)box.innerHTML="";
 }
