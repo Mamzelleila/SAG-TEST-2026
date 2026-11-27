@@ -1568,6 +1568,7 @@ return title(editing
 <h3>1. Client</h3>
 <div class="search">⌕<input id="clientSearch" maxlength="160" value="${esc(b.client||"")}" placeholder="Rechercher ou saisir un client…*" oninput="clientInputChanged()"></div>
 <div id="suggest"></div>
+<div id="clientSiretDisplay" class="hint">${b.clientSiret ? "SIRET : " + esc(b.clientSiret) : ""}</div>
 <textarea id="note" maxlength="1000" placeholder="Note complémentaire">${esc(b.note||"")}</textarea>
 
 <h3>2. Date(s) du chantier</h3>
