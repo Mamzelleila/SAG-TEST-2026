@@ -1812,6 +1812,7 @@ window.form.client=name;
 window.form.manual="";
 const c=clients.find(x=>x.id===id);
 if(c)window.form.clientSiret=c.siret||"";
+  alert("SIRET récupéré : " + window.form.clientSiret);
   const siretDisplay=document.getElementById("clientSiretDisplay");
 if(siretDisplay)siretDisplay.textContent=window.form.clientSiret
   ? "SIRET : "+window.form.clientSiret : "";
