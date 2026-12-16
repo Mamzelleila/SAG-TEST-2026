@@ -1395,13 +1395,14 @@ async function demarrerSAG(){
     }else login();
   }catch(e){document.getElementById('root').innerHTML='<div class="panel"><h2>Ouverture impossible</h2><p>'+esc(e.message)+'</p><button class="primary" onclick="location.reload()">Réessayer</button></div>';}
 }
-function clientsPage(){return title("Clients")+`<div class="panel"><div class="search">⌕<input id="cq" placeholder="Rechercher…" oninput="filterClients()"></div><div id="clist">${[...clients].sort((a,b)=>(a.name||'').localeCompare(b.name||'','fr',{sensitivity:'base'})).map(clientRow).join("")}</div><h3>Ajouter un client</h3><div class="two"><input id="cn" placeholder="Nom de l'entreprise"><input id="cs" placeholder="Numéro de SIRET"></div><button class="primary" onclick="addClient()">＋ Ajouter</button></div>`}
+function clientsPage(){return title("Clients")+`<div class="panel"><div class="search">⌕<input id="cq" placeholder="Rechercher…" oninput="filterClients()"></div><div id="clist">${[...clients].sort((a,b)=>(a.name||'').localeCompare(b.name||'','fr',{sensitivity:'base'})).map(clientRow).join("")}</div><h3>Ajouter un client</h3><div class="two"><input id="cn" placeholder="Nom de l'entreprise"><input id="cs" placeholder="Numéro de SIRET"></div><input id="newEmail1" type="email" maxlength="254" placeholder="E-mail 1 (facultatif)"><input id="newEmail2" type="email" maxlength="254" placeholder="E-mail 2 (facultatif)"><input id="newEmail3" type="email" maxlength="254" placeholder="E-mail 3 (facultatif)"><button class="primary" onclick="addClient()">＋ Ajouter</button></div>`}
 function clientRow(c) {
   return `
     <div class="listrow">
       <div>
         <strong>${esc(c.name)}</strong>
         <span>SIRET : ${esc(c.siret)}</span>
+        ${[c.clientEmail,c.clientEmail2,c.clientEmail3].filter(Boolean).map(e=>`<span style="overflow-wrap:anywhere">${esc(e)}</span>`).join("")}
       </div>
       <div style="display:flex;gap:8px">
         <button type="button" class="ghost"
@@ -1444,6 +1445,12 @@ async function editClient(id) {
       <label>Numéro de SIRET</label>
       <input id="editClientSiret" type="text"
              value="${esc(client.siret || "")}">
+      <label>E-mail 1 (facultatif)</label>
+      <input id="editEmail1" type="email" maxlength="254" value="${esc(client.clientEmail || "")}">
+      <label>E-mail 2 (facultatif)</label>
+      <input id="editEmail2" type="email" maxlength="254" value="${esc(client.clientEmail2 || "")}">
+      <label>E-mail 3 (facultatif)</label>
+      <input id="editEmail3" type="email" maxlength="254" value="${esc(client.clientEmail3 || "")}">
 
       <div class="modal-actions">
         <button type="button" id="cancelEdit">Annuler</button>
@@ -1475,7 +1482,10 @@ async function editClient(id) {
     try {
       await gas("updateClient", sessionToken, id, {
         name,
-        siret
+        siret,
+        clientEmail: overlay.querySelector("#editEmail1").value.trim(),
+        clientEmail2: overlay.querySelector("#editEmail2").value.trim(),
+        clientEmail3: overlay.querySelector("#editEmail3").value.trim()
       });
 
       clients = await gas("getClients", sessionToken);
@@ -1577,7 +1587,10 @@ function filterClients(){
   try {
     await gas("addClient", sessionToken, {
       name: n,
-      siret: siret
+      siret: siret,
+      clientEmail: document.getElementById("newEmail1").value.trim(),
+      clientEmail2: document.getElementById("newEmail2").value.trim(),
+      clientEmail3: document.getElementById("newEmail3").value.trim()
     });
 
     clients = await gas("getClients", sessionToken);
@@ -1814,9 +1827,18 @@ function toggleDurationOption(d) {
     `).join("");
   }
 }
+function setBonClientEmails(c) {
+  ['clientEmail','clientEmail2','clientEmail3'].forEach(k => {
+    const email = c?.[k] || '';
+    window.form[k] = email;
+    const input = document.getElementById(k);
+    if (input) input.value = email;
+  });
+}
 function clientInputChanged(){
 const input=document.getElementById("clientSearch");
 const value=input.value.trim();
+if (value !== window.form.client && window.form.clientId) setBonClientEmails(null);
 window.form.client=value;
 window.form.clientId="";
 window.form.clientSiret="";
@@ -1837,8 +1859,10 @@ function clientSuggest(){
     .join(""):"";
 }
 function pickClient(id){
-const name=clients.find(c=>c.id===id)?.name||"";
-scheduleDraft();
+const selected = clients.find(c=>c.id===id);
+if (!selected) return;
+const name=selected.name;
+if (window.form.clientId !== id) setBonClientEmails(selected);
 const input=document.getElementById("clientSearch");
 if(input)input.value=name;
 window.form.clientId=id;
@@ -1851,6 +1875,7 @@ if(siretDisplay)siretDisplay.textContent=window.form.clientSiret
   ? "SIRET : "+window.form.clientSiret : "";
 const box=document.getElementById("suggest");
 if(box)box.innerHTML="";
+scheduleDraft();
 }
 function toggleService(el) {
   scheduleDraft();
