@@ -456,9 +456,29 @@ let clients = [], bons = [], bonsHorsLigne = [], editing = null, form = {}, sign
 let appState = {}, enregistrementEnCours = false, filtreStatutActuel = 'all', searchQuery = '';
 let calDate = new Date(), draftTimer, renderGeneration = 0;
 const rpcPending = new Map();
-const tokenPosition = {getClients:0,addClient:0,updateClient:0,deleteClient:0,listBons:0,getBonSAG:0,getPdfSAG:0,
-  getEtatApplicationSAG:0,getSignatureOperateurSAG:0,saveBonServer:2,setBilling:0,cancelBonServer:0,
-  adminUsers:0,reinitialiserMotDePasseSAG:0,renvoyerEmailSAG:0,activerConnexionPersistanteSAG:0};
+
+const tokenPosition = {
+  getClients:0,
+  addClient:0,
+  updateClient:0,
+  deleteClient:0,
+  listBons:0,
+  getBonSAG:0,
+  getPdfSAG:0,
+  getEtatApplicationSAG:0,
+  getSignatureOperateurSAG:0,
+  saveBonServer:2,
+  setBilling:0,
+  cancelBonServer:0,
+  adminUsers:0,
+  reinitialiserMotDePasseSAG:0,
+  renvoyerEmailSAG:0,
+  activerConnexionPersistanteSAG:0,
+  creerDemandeCongesSAG:0,
+  listerCongesSAG:0,
+  deciderCongesSAG:0
+};
+
 function uid() {
   if (crypto.randomUUID) return crypto.randomUUID();
   return Array.from(crypto.getRandomValues(new Uint8Array(24)),v=>v.toString(16).padStart(2,'0')).join('');
@@ -1167,6 +1187,8 @@ function title(t){return `<div class="title"><button class="back" onclick="go('h
 function home(u){return `<div class="grid">
   <button class="action primary" onclick="startBon()">＋ <span>Créer un ordre de travail</span>›</button>
   <button class="action" onclick="go('bons')">▣ <span>${u.role==='admin'?'Tous les bons':'Mes bons'}</span>›</button>
+  <button class="action" onclick="go('conges')">📅 <span>Congés payés</span>›</button>
+
   ${u.role==='admin'?`<button class="action" onclick="go('clients')">♙ <span>Gestion clients</span>›</button><button class="action" onclick="go('passwords')">🔐 <span>Gestion des mots de passe</span>›</button>`:''}
   ${boutonRetraitFictifSAG()}
   <div class="status sag-home-status"><b>${appState.testPWA?'Copie de test PWA':appState.phase==='test'?'Test 1129':appState.phase==='production'?'Ordres de travail SAG':'Connexion au serveur en cours'}</b>
@@ -1183,7 +1205,12 @@ async function render(){
   const m=document.getElementById('main');if(!m||!currentUser)return;
   const generation=++renderGeneration,u=currentUser;
   if(page==='home')m.innerHTML=home(u);
-  if(page==='new'){
+  if(page==='conges'){
+    m.innerHTML=title('Congés payés')+
+      '<div class="panel" id="congesZone">Chargement…</div>';
+    await afficherCongesSAG(u,generation);
+  }
+ if(page==='new'){
     m.innerHTML=bonPage(u);setupSignatureCanvas('clientSig');
     const operatorId=form.operatorId||u.id,img=document.getElementById('operatorSignature');
     if(signatures[operatorId]){img.src=signatures[operatorId];img.hidden=false;}
@@ -1211,6 +1238,288 @@ async function render(){
   }
   updateConnection();
 }
+  
+async function afficherCongesSAG(u,generation){
+  const zone = document.getElementById('congesZone');
+  if(!zone) return;
+
+  const axel = u.id === 'axel';
+  const admin = u.id === 'admin' && u.role === 'admin';
+  const zac = u.id === 'zaccarie';
+
+  if(!axel && !admin && !zac){
+    zone.textContent = 'Accès réservé.';
+    return;
+  }
+
+  if(!navigator.onLine){
+    zone.textContent = 'Une connexion Internet est nécessaire pour consulter les congés.';
+    return;
+  }
+
+  try{
+    const demandes = await gas('listerCongesSAG',sessionToken);
+
+    if(page !== 'conges' ||
+       generation !== renderGeneration ||
+       session !== u.id) return;
+
+    zone.innerHTML = `
+      ${axel ? `
+        <h3>Nouvelle demande de congés</h3>
+
+        <label for="congesDebut">Date de début</label>
+        <input type="date" id="congesDebut">
+
+        <label for="congesFin">Date de fin incluse</label>
+        <input type="date" id="congesFin">
+
+        <textarea id="congesCommentaire"
+          maxlength="1000"
+          placeholder="Commentaire (facultatif)"></textarea>
+
+        <button class="action primary"
+          onclick="envoyerDemandeCongesSAG()">
+          Envoyer ma demande
+        </button>
+        <hr>
+      ` : ''}
+
+      <h3>${axel ? 'Mes demandes' : 'Demandes de congés d’Axel'}</h3>
+
+      <button class="ghost" onclick="render()">
+        ↻ Actualiser
+      </button>
+
+      <div id="congesListe"></div>
+    `;
+
+    const liste = document.getElementById('congesListe');
+
+    if(!demandes.length){
+      liste.innerHTML = '<p class="hint">Aucune demande de congés.</p>';
+      return;
+    }
+
+    demandes.forEach(d => {
+      const bloc = document.createElement('div');
+      bloc.className = 'panel';
+
+      const couleur =
+        d.statut === 'Acceptée' ? 'statut-vert' :
+        d.statut === 'Refusée' ? 'statut-rouge' :
+        'statut-orange';
+
+      bloc.innerHTML = `
+        <strong>${esc(d.nom || 'Axel')}</strong>
+
+        <p>Du ${esc(d.dateDebut.split('-').reverse().join('/'))}
+        au ${esc(d.dateFin.split('-').reverse().join('/'))}</p>
+
+        <span class="pill ${couleur}">
+          ${esc(d.statut)}
+        </span>
+
+        ${d.commentaire ? `
+          <p>Commentaire : ${esc(d.commentaire)}</p>
+        ` : ''}
+
+        ${d.commentaireDecision ? `
+          <p>Réponse : ${esc(d.commentaireDecision)}</p>
+        ` : ''}
+
+        ${d.decisionPar ? `
+          <p class="hint">Traité par ${esc(d.decisionPar)}</p>
+        ` : ''}
+      `;
+
+      if(admin && d.statut === 'En attente'){
+        const accepter = document.createElement('button');
+        accepter.className = 'action statut-vert';
+        accepter.textContent = '✓ Accepter';
+        accepter.onclick = () =>
+          traiterDemandeCongesSAG(d.id,'Acceptée');
+
+        const refuser = document.createElement('button');
+        refuser.className = 'action statut-rouge';
+        refuser.textContent = '✕ Refuser';
+        refuser.onclick = () =>
+          traiterDemandeCongesSAG(d.id,'Refusée');
+
+        bloc.append(accepter,refuser);
+      }
+
+      liste.appendChild(bloc);
+    });
+
+  }catch(e){
+    if(page === 'conges' &&
+       generation === renderGeneration &&
+       session === u.id){
+      zone.textContent = e.message;
+    }
+  }
+}
+
+
+let congesEnvoiEnCours = false;
+let congesDemandeEnCours = null;
+
+async function envoyerDemandeCongesSAG(){
+  if(currentUser?.id !== 'axel') return;
+  if(congesEnvoiEnCours) return;
+
+  const debut = document.getElementById('congesDebut').value;
+  const fin = document.getElementById('congesFin').value;
+  const commentaire = document.getElementById('congesCommentaire').value.trim();
+
+  if(!debut || !fin){
+    return toast('Veuillez renseigner les deux dates.');
+  }
+
+  if(fin < debut){
+    return toast('La date de fin doit être égale ou postérieure à la date de début.');
+  }
+
+  if(!navigator.onLine){
+    return toast('Une connexion Internet est nécessaire.');
+  }
+
+  if(!congesDemandeEnCours ||
+     congesDemandeEnCours.dateDebut !== debut ||
+     congesDemandeEnCours.dateFin !== fin ||
+     congesDemandeEnCours.commentaire !== commentaire){
+
+    congesDemandeEnCours = {
+      id: uid(),
+      dateDebut: debut,
+      dateFin: fin,
+      commentaire: commentaire
+    };
+  }
+
+  const generation = renderGeneration;
+  const btn = document.querySelector(
+    '#congesZone button[onclick="envoyerDemandeCongesSAG()"]'
+  );
+
+  congesEnvoiEnCours = true;
+
+  if(btn){
+    btn.disabled = true;
+    btn.textContent = 'Envoi en cours…';
+  }
+
+  try{
+    await gas(
+      'creerDemandeCongesSAG',
+      sessionToken,
+      congesDemandeEnCours
+    );
+
+    congesDemandeEnCours = null;
+
+    if(session === 'axel' &&
+       page === 'conges' &&
+       generation === renderGeneration){
+      toast('Demande de congés envoyée.');
+      await render();
+    }
+
+  }catch(e){
+    if(session === 'axel' &&
+       page === 'conges' &&
+       generation === renderGeneration){
+      toast('Envoi non confirmé : ' + e.message);
+    }
+  }finally{
+    congesEnvoiEnCours = false;
+
+    if(btn?.isConnected){
+      btn.disabled = false;
+      btn.textContent = 'Envoyer ma demande';
+    }
+  }
+}
+
+let congesDecisionEnCours = false;
+
+async function traiterDemandeCongesSAG(id,decision){
+  if(currentUser?.id !== 'admin' ||
+     currentUser?.role !== 'admin') return;
+
+  if(congesDecisionEnCours) return;
+
+  if(!['Acceptée','Refusée'].includes(decision)) return;
+
+  if(!navigator.onLine){
+    return toast('Une connexion Internet est nécessaire.');
+  }
+
+  congesDecisionEnCours = true;
+  const generation = renderGeneration;
+
+  try{
+    const commentaire = window.prompt(
+      'Commentaire pour Axel (facultatif) :',
+      ''
+    );
+
+    if(commentaire === null) return;
+
+    if(commentaire.trim().length > 1000){
+      return toast('Commentaire trop long.');
+    }
+
+    const confirmation = await askSAG(
+      decision === 'Acceptée'
+        ? 'Accepter la demande'
+        : 'Refuser la demande',
+      'Confirmez-vous cette décision ? Elle sera visible par Axel et Zac et ne pourra plus être modifiée.',
+      decision === 'Acceptée' ? 'Accepter' : 'Refuser'
+    );
+
+    if(!confirmation) return;
+
+    if(session !== 'admin' ||
+       page !== 'conges' ||
+       generation !== renderGeneration) return;
+
+    await gas(
+      'deciderCongesSAG',
+      sessionToken,
+      id,
+      decision,
+      commentaire.trim()
+    );
+
+    if(session === 'admin' &&
+       page === 'conges' &&
+       generation === renderGeneration){
+
+      toast(
+        decision === 'Acceptée'
+          ? 'Demande de congés acceptée.'
+          : 'Demande de congés refusée.'
+      );
+
+      await render();
+    }
+
+  }catch(e){
+    if(session === 'admin' &&
+       page === 'conges' &&
+       generation === renderGeneration){
+      toast('Décision non confirmée : ' + e.message);
+      await render();
+    }
+  }finally{
+    congesDecisionEnCours = false;
+  }
+}
+
+
+
 async function startBon(){
   const draft=await dbGet('draft:'+session);
   if(draft){
